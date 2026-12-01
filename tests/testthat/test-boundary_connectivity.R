@@ -43,15 +43,12 @@ testthat::test_that("get_boundary_nodes returns correct nodes for directed graph
   testthat::expect_equal(sum(bnodes$name == c(1006,1042)), 2)
 })
 
-testthat::test_that("boundary_connectivity warns and returns the correct value for Classroom data", {
-  # Since the graph is not weakly connected, it might result
-  # with unexpected behaviour warnings should come up.
-  expected_warning_message <- "Graph is not weakly connected, this might result in unexpected behaviour"
-
-  testthat::expect_warning(
-    boundary_connectivity_value <- boundary_connectivity(Classroom, "gender", mode = "out"),
-    regexp = expected_warning_message,
-    fixed  = TRUE
+testthat::test_that("boundary_connectivity returns the correct value for Classroom data", {
+  # Classroom is not weakly connected; that must not trigger a warning,
+  # because components without cross-group ties have no boundary nodes.
+  expect_no_warning(
+    boundary_connectivity_value <- boundary_connectivity(Classroom, "gender",
+                                                         mode = "out")
   )
   # Below is the manual value that we would expect when the
   # mode is out.
@@ -126,8 +123,8 @@ test_that("mode is validated once in boundary_connectivity()", {
   expect_error(boundary_connectivity(WhiteKinship, "gender", mode = "bogus"))
   # Directed graphs default to mode = "out"
   expect_equal(
-    suppressWarnings(boundary_connectivity(Classroom, "gender")),
-    suppressWarnings(boundary_connectivity(Classroom, "gender", mode = "out"))
+    boundary_connectivity(Classroom, "gender"),
+    boundary_connectivity(Classroom, "gender", mode = "out")
   )
   # One warning for an undirected graph, however many null models there are
   w <- testthat::capture_warnings(
