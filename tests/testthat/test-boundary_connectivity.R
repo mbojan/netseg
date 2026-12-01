@@ -120,3 +120,20 @@ test_that("self-loops do not create boundary nodes", {
   bnodes <- get_boundary_nodes_relaxed(gd, igraph::V(gd)$grp, mode = "out")
   expect_equal(as.integer(bnodes), 1L)
 })
+
+test_that("mode is validated once in boundary_connectivity()", {
+  expect_error(boundary_connectivity(Classroom, "gender", mode = "bogus"))
+  expect_error(boundary_connectivity(WhiteKinship, "gender", mode = "bogus"))
+  # Directed graphs default to mode = "out"
+  expect_equal(
+    suppressWarnings(boundary_connectivity(Classroom, "gender")),
+    suppressWarnings(boundary_connectivity(Classroom, "gender", mode = "out"))
+  )
+  # One warning for an undirected graph, however many null models there are
+  w <- testthat::capture_warnings(
+    boundary_connectivity(WhiteKinship, "gender", mode = "in",
+                          null_models = list(WhiteKinship, WhiteKinship))
+  )
+  expect_equal(w, "'mode' is ignored for undirected graphs.")
+  expect_no_warning(boundary_connectivity(WhiteKinship, "gender"))
+})
