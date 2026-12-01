@@ -4,18 +4,14 @@
 \alias{boundary_connectivity}
 \title{Boundary Connectivity}
 \usage{
-boundary_connectivity(
-  membership,
-  graph,
-  null_models = NULL,
-  relax = FALSE,
-  mode = NULL
-)
+boundary_connectivity(g, vattr, null_models = NULL, relax = FALSE, mode = NULL)
 }
 \arguments{
-\item{membership}{A vector of integers representing group memberships, or a string for a vertex attribute.}
+\item{g}{An \code{igraph} graph object.}
 
-\item{graph}{An \code{igraph} graph object.}
+\item{vattr}{Group memberships: either a character scalar naming a vertex
+attribute of \code{g}, or an atomic vector of length
+\code{igraph::vcount(g)}. Non-numeric values are coerced through a factor.}
 
 \item{null_models}{A list of \code{igraph} graph objects for baseline comparison.}
 
@@ -44,7 +40,7 @@ and is also connected to at least one node from its own group, even if the
 node it is connected to is also a boundary node.
 }
 \examples{
-boundary_connectivity("gender", WhiteKinship)
+boundary_connectivity(WhiteKinship, "gender")
 }
 \references{
 Guerra, Pedro, et al. "A measure of polarization on social media networks based on community boundaries." (2013).
