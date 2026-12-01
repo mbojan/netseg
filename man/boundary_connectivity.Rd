@@ -4,7 +4,13 @@
 \alias{boundary_connectivity}
 \title{Boundary Connectivity}
 \usage{
-boundary_connectivity(g, vattr, null_models = NULL, relax = FALSE, mode = NULL)
+boundary_connectivity(
+  g,
+  vattr,
+  null_models = NULL,
+  relax = FALSE,
+  mode = c("out", "in")
+)
 }
 \arguments{
 \item{g}{An \code{igraph} graph object.}
@@ -17,7 +23,9 @@ attribute of \code{g}, or an atomic vector of length
 
 \item{relax}{Logical. If TRUE, uses the relaxed definition of a boundary node.}
 
-\item{mode}{Character. "out", "in", or NULL. Determines directionality requirement.}
+\item{mode}{Character, \code{"out"} (default) or \code{"in"}. For directed
+graphs, whether boundary nodes and their ties are defined using outgoing
+or incoming ties. Ignored, with a warning, for undirected graphs.}
 }
 \value{
 A numeric Boundary Connectivity score, or NA if no boundary nodes exist.

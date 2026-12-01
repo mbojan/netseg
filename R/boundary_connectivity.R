@@ -1,4 +1,4 @@
-get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
+get_boundary_nodes_relaxed <- function(graph, membership, mode = "out") {
 
   is_directed <- igraph::is_directed(graph) # Check the directionality
   edges <- igraph::ends(graph, igraph::E(graph), names = FALSE)
@@ -15,12 +15,6 @@ get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
   }
 
   if (!is_directed) {
-    if (!is.null(mode)) {
-      # If mode is given but the network is undirected, raises warning
-      warning("An undirected graph is given as an argument but a mode for directed
-              definition of boundary is stated, mode will be ignored", call. = FALSE)
-
-    }
     s <- edges[, 1] # source nodes
     t <- edges[, 2] # target nodes
 
@@ -41,9 +35,6 @@ get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
 
 
   } else {
-    if (is.null(mode)) {
-      stop("A directed graph is passed as an argument but 'mode' is NULL")
-    }
 
     s <- edges[, 1]
     t <- edges[, 2]
@@ -58,10 +49,8 @@ get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
     # apply the same version but according to the mode.
     if (mode == "out") {
       valid_inner_nodes <- unique(s[same_group_mask])
-    } else if (mode == "in") {
-      valid_inner_nodes <- unique(t[same_group_mask])
     } else {
-      stop("'mode' can only be 'in' or 'out'.")
+      valid_inner_nodes <- unique(t[same_group_mask])
     }
 
     boundary_nodes <- intersect(candidates, valid_inner_nodes)
@@ -70,7 +59,7 @@ get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
   }
 }
 
-get_boundary_nodes <- function(graph, membership, mode = NULL) {
+get_boundary_nodes <- function(graph, membership, mode = "out") {
   # This function is updated and it returns a vertex sequence now as suggested.
   is_directed <- igraph::is_directed(graph)
   edges <- igraph::ends(graph, igraph::E(graph), names = FALSE)
@@ -86,11 +75,6 @@ get_boundary_nodes <- function(graph, membership, mode = NULL) {
   }
 
   if (!is_directed) {
-    if (!is.null(mode)) {
-      warning("An undirected graph is given as an argument but a mode for
-              directed definition of boundary is stated, mode will be ignored",
-              call. = FALSE)
-    }
     s <- edges[, 1]
     t <- edges[, 2]
 
@@ -116,9 +100,6 @@ get_boundary_nodes <- function(graph, membership, mode = NULL) {
     return(igraph::V(graph)[as.integer(unique(boundary_nodes))])
 
   } else {
-    if (is.null(mode)) {
-      stop("A directed graph is passed as an argument but 'mode' is NULL")
-    }
     s <- edges[, 1]
     t <- edges[, 2]
     diff_group_mask <- membership[s] != membership[t]
@@ -140,30 +121,24 @@ get_boundary_nodes <- function(graph, membership, mode = NULL) {
     if (mode == "out") {
       valid_condition <- s_is_cand & (!t_is_cand)
       valid_boundary_nodes <- s_same[valid_condition]
-    } else if (mode == "in") {
+    } else {
       valid_condition <- t_is_cand & (!s_is_cand)
       valid_boundary_nodes <- t_same[valid_condition]
-    } else {
-      stop("'mode' can be either 'in' or 'out'")
     }
 
     return(igraph::V(graph)[as.integer(unique(valid_boundary_nodes))])
   }
 }
 
-count_bc_balance <- function(graph, boundary_nodes, membership, mode = NULL) {
+count_bc_balance <- function(graph, boundary_nodes, membership,
+                             mode = "out") {
   # This is the math definition of the metric. In this function we
   # just calculate the ratio.
-  if (igraph::is_directed(graph) && !is.null(mode)) {
-    neigh_list <- igraph::ego(graph, order = 1,
-                              nodes = boundary_nodes,
-                              mode = mode,
-                              mindist = 1)
-  } else {
-    neigh_list <- igraph::ego(graph, order = 1,
-                              nodes = boundary_nodes,
-                              mindist = 1)
-  }
+  # `mode` is ignored by ego() for undirected graphs.
+  neigh_list <- igraph::ego(graph, order = 1,
+                            nodes = boundary_nodes,
+                            mode = mode,
+                            mindist = 1)
 
   is_boundary <- logical(igraph::vcount(graph))
   is_boundary[boundary_nodes] <- TRUE
@@ -199,7 +174,8 @@ count_bc_balance <- function(graph, boundary_nodes, membership, mode = NULL) {
   return(bc_balance)
 }
 
-process_null_graph_bc <- function(null_graph, membership, relax, mode = NULL) {
+process_null_graph_bc <- function(null_graph, membership, relax,
+                                  mode = "out") {
   #we are applying the same function again and again across the null models.
   if (relax) {
     boundary_nodes <- get_boundary_nodes_relaxed(null_graph, membership, mode = mode)
@@ -241,7 +217,9 @@ process_null_graph_bc <- function(null_graph, membership, relax, mode = NULL) {
 #'   \code{igraph::vcount(g)}. Non-numeric values are coerced through a factor.
 #' @param null_models A list of \code{igraph} graph objects for baseline comparison.
 #' @param relax Logical. If TRUE, uses the relaxed definition of a boundary node.
-#' @param mode Character. "out", "in", or NULL. Determines directionality requirement.
+#' @param mode Character, \code{"out"} (default) or \code{"in"}. For directed
+#'   graphs, whether boundary nodes and their ties are defined using outgoing
+#'   or incoming ties. Ignored, with a warning, for undirected graphs.
 #'
 #' @return A numeric Boundary Connectivity score, or NA if no boundary nodes exist.
 #' @references Guerra, Pedro, et al. "A measure of polarization on social media networks based on community boundaries." (2013).
@@ -249,13 +227,19 @@ process_null_graph_bc <- function(null_graph, membership, relax, mode = NULL) {
 #' boundary_connectivity(WhiteKinship, "gender")
 #' @export
 boundary_connectivity <- function(g, vattr, null_models = NULL, relax = FALSE,
-                                  mode = NULL) {
+                                  mode = c("out", "in")) {
   if (!igraph::is_igraph(g)) {
     stop(
       sprintf("'g' must be an igraph object, received %s instead.",
               class(g)[1]),
       call. = FALSE
     )
+  }
+  # missing() is unreliable once `mode` has been reassigned by match.arg().
+  mode_given <- !missing(mode)
+  mode <- match.arg(mode)
+  if (!igraph::is_directed(g) && mode_given) {
+    warning("'mode' is ignored for undirected graphs.", call. = FALSE)
   }
 
   if (!igraph::is_connected(g, mode = "weak")) {
