@@ -242,10 +242,6 @@ boundary_connectivity <- function(g, vattr, null_models = NULL, relax = FALSE,
     warning("'mode' is ignored for undirected graphs.", call. = FALSE)
   }
 
-  if (!igraph::is_connected(g, mode = "weak")) {
-    warning("Graph is not weakly connected, this might result in unexpected behaviour", call. = FALSE)
-  }
-
   # A single string is an attribute name; a longer character vector is
   # taken as memberships.
   if (is.character(vattr) && length(vattr) == 1) {
