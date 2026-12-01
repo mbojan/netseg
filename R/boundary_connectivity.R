@@ -1,7 +1,11 @@
 get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
 
   is_directed <- igraph::is_directed(graph) # Check the directionality
-  edges <- igraph::ends(graph, igraph::E(graph), names = FALSE) # Gets edgelist
+  edges <- igraph::ends(graph, igraph::E(graph), names = FALSE)
+  # A self-loop is not a tie to a fellow group member, so it must not make
+  # a node look connected to its own group.
+  not_loop <- edges[, 1] != edges[, 2]
+  edges <- edges[not_loop, , drop = FALSE]
 
   if (nrow(edges) == 0) {
     return(igraph::V(graph)[NULL])
@@ -44,7 +48,7 @@ get_boundary_nodes_relaxed <- function(graph, membership, mode = NULL) {
     s <- edges[, 1]
     t <- edges[, 2]
     mask <- membership[s] != membership[t]
-    mutual_mask <- igraph::which_mutual(graph)
+    mutual_mask <- igraph::which_mutual(graph)[not_loop]
 
     valid_inter_edges <- mutual_mask & mask
     # lets pull the candidates first.
@@ -70,6 +74,10 @@ get_boundary_nodes <- function(graph, membership, mode = NULL) {
   # This function is updated and it returns a vertex sequence now as suggested.
   is_directed <- igraph::is_directed(graph)
   edges <- igraph::ends(graph, igraph::E(graph), names = FALSE)
+  # A self-loop is not a tie to a fellow group member, so it must not make
+  # a node look connected to its own group.
+  not_loop <- edges[, 1] != edges[, 2]
+  edges <- edges[not_loop, , drop = FALSE]
 
   if (nrow(edges) == 0) {
     return(igraph::V(graph)[NULL])
@@ -114,7 +122,7 @@ get_boundary_nodes <- function(graph, membership, mode = NULL) {
     s <- edges[, 1]
     t <- edges[, 2]
     diff_group_mask <- membership[s] != membership[t]
-    mutual_mask <- igraph::which_mutual(graph)
+    mutual_mask <- igraph::which_mutual(graph)[not_loop]
 
     valid_inter_edges <- diff_group_mask & mutual_mask
     candidates <- unique(c(s[valid_inter_edges], t[valid_inter_edges]))
