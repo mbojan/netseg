@@ -106,3 +106,17 @@ testthat::test_that("boundary_connectivity rejects invalid relax values", {
   testthat::expect_error(boundary_connectivity(WhiteKinship, "gender", relax = "yes"),
                          "single TRUE or FALSE")
 })
+
+test_that("self-loops do not create boundary nodes", {
+  g <- igraph::make_graph(c(1, 2, 2, 2, 1, 3), directed = FALSE)
+  igraph::V(g)$grp <- c(1, 2, 1)
+  bnodes <- get_boundary_nodes_relaxed(g, igraph::V(g)$grp)
+  expect_equal(as.integer(bnodes), 1L)
+  # Node 1 is the only boundary node, with d_i = 1 and d_b = 1
+  expect_equal(boundary_connectivity(g, "grp", relax = TRUE), 0)
+
+  gd <- igraph::make_graph(c(1, 2, 2, 1, 2, 2, 1, 3), directed = TRUE)
+  igraph::V(gd)$grp <- c(1, 2, 1)
+  bnodes <- get_boundary_nodes_relaxed(gd, igraph::V(gd)$grp, mode = "out")
+  expect_equal(as.integer(bnodes), 1L)
+})
