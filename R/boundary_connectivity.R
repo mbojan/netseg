@@ -227,8 +227,10 @@ process_null_graph_bc <- function(null_graph, membership, relax, mode = NULL) {
 #' and is also connected to at least one node from its own group, even if the
 #' node it is connected to is also a boundary node.
 #'
-#' @param membership A vector of integers representing group memberships, or a string for a vertex attribute.
-#' @param graph An \code{igraph} graph object.
+#' @param g An \code{igraph} graph object.
+#' @param vattr Group memberships: either a character scalar naming a vertex
+#'   attribute of \code{g}, or an atomic vector of length
+#'   \code{igraph::vcount(g)}. Non-numeric values are coerced through a factor.
 #' @param null_models A list of \code{igraph} graph objects for baseline comparison.
 #' @param relax Logical. If TRUE, uses the relaxed definition of a boundary node.
 #' @param mode Character. "out", "in", or NULL. Determines directionality requirement.
@@ -236,33 +238,32 @@ process_null_graph_bc <- function(null_graph, membership, relax, mode = NULL) {
 #' @return A numeric Boundary Connectivity score, or NA if no boundary nodes exist.
 #' @references Guerra, Pedro, et al. "A measure of polarization on social media networks based on community boundaries." (2013).
 #' @examples
-#' boundary_connectivity("gender", WhiteKinship)
+#' boundary_connectivity(WhiteKinship, "gender")
 #' @export
-boundary_connectivity <- function(membership, graph, null_models = NULL, relax = FALSE, mode = NULL) {
+boundary_connectivity <- function(g, vattr, null_models = NULL, relax = FALSE,
+                                  mode = NULL) {
+  if (!igraph::is_igraph(g)) {
+    stop(
+      sprintf("'g' must be an igraph object, received %s instead.",
+              class(g)[1]),
+      call. = FALSE
+    )
+  }
 
-  if (!igraph::is_igraph(graph)) {
-    # not receiving igraph object case
-    stop(sprintf("Expected an igraph object for the graph parameter, received %s instead.", class(graph)[1]))
-  } # Parameter check ordering swapped.
-
-
-  if (!igraph::is_connected(graph, mode = "weak")) {
+  if (!igraph::is_connected(g, mode = "weak")) {
     warning("Graph is not weakly connected, this might result in unexpected behaviour", call. = FALSE)
   }
 
-  if (is.character(membership) && length(membership) == 1) {
-
-    # The above check is necessary since while type checking R also treats a vector
-    # with characters as a vector. Length can also be checked with 1L, but for readability
-    # we leave it as 1.
-
-    if (!membership %in% igraph::vertex_attr_names(graph)) {
-      stop("There is no vertex property with the given group membership name in the graph")
+  # A single string is an attribute name; a longer character vector is
+  # taken as memberships.
+  if (is.character(vattr) && length(vattr) == 1) {
+    if (!vattr %in% igraph::vertex_attr_names(g)) {
+      stop(sprintf("'g' has no vertex attribute '%s'.", vattr), call. = FALSE)
     }
-    membership <- igraph::vertex_attr(graph, membership)
+    membership <- igraph::vertex_attr(g, vattr)
+  } else {
+    membership <- vattr
   }
-
-
 
   if (!is.null(null_models)) {
     if (!all(sapply(null_models, inherits, "igraph"))) {
@@ -273,17 +274,17 @@ boundary_connectivity <- function(membership, graph, null_models = NULL, relax =
     # if the supplied list is long, but it is better to implement a guardrail
     # here to avoid confusion for the end-user ahead.
 
-    if (any(sapply(null_models, igraph::vcount) != igraph::vcount(graph))) {
+    if (any(sapply(null_models, igraph::vcount) != igraph::vcount(g))) {
       stop("All null models must have the same number of vertices as the graph.")
     }
-    if (any(sapply(null_models, igraph::is_directed) != igraph::is_directed(graph))) {
+    if (any(sapply(null_models, igraph::is_directed) != igraph::is_directed(g))) {
       stop("All null models must have the same directedness as the graph.")
     }
   }
 
-  if (length(membership) != igraph::vcount(graph)) {
+  if (length(membership) != igraph::vcount(g)) {
     # If membership list does not match the number of vertices.
-    stop(sprintf("Shape mismatch: %d memberships for %d vertices.", length(membership), igraph::vcount(graph)))
+    stop(sprintf("Shape mismatch: %d memberships for %d vertices.", length(membership), igraph::vcount(g)))
   }
 
   if (anyNA(membership)) {
@@ -305,9 +306,9 @@ boundary_connectivity <- function(membership, graph, null_models = NULL, relax =
   }
   # below we get the boundary nodes according to definition.
   if (relax) {
-    boundary_nodes <- get_boundary_nodes_relaxed(graph, membership, mode = mode)
+    boundary_nodes <- get_boundary_nodes_relaxed(g, membership, mode = mode)
   } else {
-    boundary_nodes <- get_boundary_nodes(graph, membership, mode = mode)
+    boundary_nodes <- get_boundary_nodes(g, membership, mode = mode)
   }
   #If there are no boundary nodes, internal function returns zero.
   #Since the metric is not defined, returning NA_real_ is appropriate.
@@ -316,11 +317,11 @@ boundary_connectivity <- function(membership, graph, null_models = NULL, relax =
     return(NA_real_)
   }
   if (is.null(null_models)) {
-    bc_balance <- count_bc_balance(graph, boundary_nodes, membership = membership, mode = mode)
+    bc_balance <- count_bc_balance(g, boundary_nodes, membership = membership, mode = mode)
     return(mean(bc_balance, na.rm = TRUE) - 0.5)
 
   } else {
-    bc_balance <- count_bc_balance(graph, boundary_nodes, membership = membership, mode = mode)
+    bc_balance <- count_bc_balance(g, boundary_nodes, membership = membership, mode = mode)
     bc_score <- mean(bc_balance, na.rm = TRUE)
     # If null models are given, we are calculating the expected value
     # from the counts.
