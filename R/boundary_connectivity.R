@@ -163,8 +163,10 @@ count_bc_balance <- function(graph, boundary_nodes, membership,
 
       # basic counting.
       di_count <- sum(!neighbor_is_bound & !diff_community)
-      # According to the original paper's definition at p.5 of the article.
-      db_count <- sum(diff_community)
+      # d_b counts only edges to boundary nodes of other groups (E_B, Eq. 4
+      # of the original paper); edges to non-boundary nodes of other groups
+      # are not counted.
+      db_count <- sum(neighbor_is_bound & diff_community)
 
     }
 
