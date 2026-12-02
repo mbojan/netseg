@@ -1,15 +1,15 @@
 testthat::context("Testing Boundary Connectivity")
 
 
-testthat::test_that("boundary_connectivity yields 0.15 for WhiteKinship data",{
+testthat::test_that("boundary_connectivity yields 0.5 for WhiteKinship data",{
 
   bc <- boundary_connectivity(WhiteKinship, "gender", relax = FALSE)
-  testthat::expect_equal(bc, 0.15)
-  # Manual calculation returns 0.15 for this network.
+  testthat::expect_equal(bc, 0.5)
   # There are three boundary nodes (Brother's Daughter,
-  # Brother's Son, Sister's Son) They have (0.6, 0.75, 0.6)
-  # d_i / d_i + d_b ratio. Mean of this is 0.65, minus 0.5
-  # would be equal to 0,15.
+  # Brother's Son, Sister's Son). None of them is adjacent to a
+  # boundary node of the other group, so d_b = 0 and each has a
+  # d_i / (d_i + d_b) ratio of 1. Mean of this is 1, minus 0.5
+  # would be equal to 0.5.
 
 })
 
@@ -62,10 +62,10 @@ testthat::test_that("boundary_connectivity returns the correct value for Classro
 
 testthat::test_that("boundary_connectivity gives the same value for every membership format", {
   gender <- igraph::vertex_attr(WhiteKinship, "gender")
-  testthat::expect_equal(boundary_connectivity(WhiteKinship, "gender"), 0.15)
-  testthat::expect_equal(boundary_connectivity(WhiteKinship, gender), 0.15)
-  testthat::expect_equal(boundary_connectivity(WhiteKinship, factor(gender)), 0.15)
-  testthat::expect_equal(boundary_connectivity(WhiteKinship, as.integer(factor(gender))), 0.15)
+  testthat::expect_equal(boundary_connectivity(WhiteKinship, "gender"), 0.5)
+  testthat::expect_equal(boundary_connectivity(WhiteKinship, gender), 0.5)
+  testthat::expect_equal(boundary_connectivity(WhiteKinship, factor(gender)), 0.5)
+  testthat::expect_equal(boundary_connectivity(WhiteKinship, as.integer(factor(gender))), 0.5)
 })
 
 testthat::test_that("boundary_connectivity rejects null models that do not match the graph", {
@@ -109,8 +109,9 @@ test_that("self-loops do not create boundary nodes", {
   igraph::V(g)$grp <- c(1, 2, 1)
   bnodes <- get_boundary_nodes_relaxed(g, igraph::V(g)$grp)
   expect_equal(as.integer(bnodes), 1L)
-  # Node 1 is the only boundary node, with d_i = 1 and d_b = 1
-  expect_equal(boundary_connectivity(g, "grp", relax = TRUE), 0)
+  # Node 1 is the only boundary node, with d_i = 1 and d_b = 0
+  # (node 2 is not a boundary node)
+  expect_equal(boundary_connectivity(g, "grp", relax = TRUE), 0.5)
 
   gd <- igraph::make_graph(c(1, 2, 2, 1, 2, 2, 1, 3), directed = TRUE)
   igraph::V(gd)$grp <- c(1, 2, 1)
@@ -133,4 +134,16 @@ test_that("mode is validated once in boundary_connectivity()", {
   )
   expect_equal(w, "'mode' is ignored for undirected graphs.")
   expect_no_warning(boundary_connectivity(WhiteKinship, "gender"))
+})
+
+testthat::test_that("one-way cross-group ties do not count in d_b for directed graphs", {
+  grp <- c(1, 2, 1, 2)
+  # 1 <-> 2 mutual cross-group, 1 -> 3 within group, 3 -> 4 one-way cross-group.
+  # Node 1 is the only boundary node. Node 2 has no tie to its own group, so it
+  # is not a boundary node: d_i = 1 and d_b = 0, so the score is 0.5.
+  g1 <- igraph::make_graph(c(1, 2, 2, 1, 1, 3, 3, 4), directed = TRUE)
+  testthat::expect_equal(boundary_connectivity(g1, grp, mode = "out"), 0.5)
+  # Adding the one-way cross-group tie 1 -> 4 must not change d_b.
+  g2 <- igraph::add_edges(g1, c(1, 4))
+  testthat::expect_equal(boundary_connectivity(g2, grp, mode = "out"), 0.5)
 })
