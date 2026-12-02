@@ -12,6 +12,8 @@
   : White's data on Effective Kinship Networks
 - [`assort()`](https://mbojan.github.io/netseg/reference/assort.md) :
   Assortativity Coefficient
+- [`boundary_connectivity()`](https://mbojan.github.io/netseg/reference/boundary_connectivity.md)
+  : Boundary Connectivity
 - [`coleman()`](https://mbojan.github.io/netseg/reference/coleman.md) :
   Coleman's homophily index
 - [`ei()`](https://mbojan.github.io/netseg/reference/ei.md) : Krackhard
