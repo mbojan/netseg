@@ -1,5 +1,9 @@
 # netseg 1.0-4
 
+- Added `boundary_connectivity()` (#24) developed by @welkiej7.
+
+## Internals
+
 - Fixed bug in `smi()` (#21) related to values on the diagonal of the mixing matrix, reported by @welkiej7
 
 
