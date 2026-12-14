@@ -2,6 +2,13 @@
 
 ## netseg 1.0-4
 
+- Added
+  [`boundary_connectivity()`](https://mbojan.github.io/netseg/reference/boundary_connectivity.md)
+  ([\#24](https://github.com/mbojan/netseg/issues/24)) developed by
+  [@welkiej7](https://github.com/welkiej7).
+
+### Internals
+
 - Fixed bug in
   [`smi()`](https://mbojan.github.io/netseg/reference/smi.md)
   ([\#21](https://github.com/mbojan/netseg/issues/21)) related to values
