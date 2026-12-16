@@ -10,11 +10,10 @@ dipole_moment(
   ego_included = TRUE,
   update_tolerance = 1e-06,
   max_iter = 10000,
-  k_top = 10,
+  k_top = NULL,
   influential_nodes = NULL,
-  balanced = TRUE,
-  mode = "in",
-  null_models = NULL
+  balanced = NULL,
+  mode = "in"
 )
 }
 \arguments{
@@ -31,19 +30,20 @@ attribute of \code{g}, or an atomic vector of length
 \item{max_iter}{Integer. Maximum number of update cycles.}
 
 \item{k_top}{Integer. Number of highest-degree nodes to select as influential.
-Must be at least the number of groups. Used only when \code{influential_nodes} is \code{NULL}.}
+Must be at least the number of groups. If \code{NULL} (default), 10 nodes
+are selected. Cannot be combined with \code{influential_nodes}.}
 
-\item{influential_nodes}{Vector of integers. Indices of nodes with fixed extreme opinions.
-If supplied, the default \code{k_top} is not used; passing \code{k_top} explicitly as well is an error.}
+\item{influential_nodes}{Nodes with fixed extreme opinions: a vertex sequence
+of \code{g} (see \code{igraph::V()}) or a vector of vertex indices.
+If supplied, nodes are not selected by degree, so \code{k_top} must be \code{NULL}.}
 
 \item{balanced}{Logical. Ensure equal number of top-degree nodes from both communities.
-Used only with \code{k_top}.}
+If \code{NULL} (default), \code{TRUE} is used. Ignored, with a warning, when
+\code{influential_nodes} is supplied.}
 
 \item{mode}{Character or \code{NULL}. Used only for directed graphs: "in" makes each node
 average the opinions of nodes pointing to it, "out" of the nodes it points to, and
 "all" or \code{NULL} ignore edge direction. Ignored for undirected graphs.}
-
-\item{null_models}{List of \code{igraph} graph objects.}
 }
 \value{
 A numeric dipole moment score.
@@ -54,16 +54,13 @@ Calculates the dipole moment to quantify structural polarization in a network.
 \details{
 Influential nodes get fixed opinions of -1 and +1 according to their group,
 all other nodes start at 0, and opinions are propagated until convergence.
-Nodes whose opinion stays exactly 0 (e.g. nodes not reachable from any
-influential node) belong to neither pole.
+Nodes whose opinion stays exactly 0 belong to neither pole, these nodes are
+disconnected and cannot be influenced by the selected influential nodes.
 
 In the original model a node's new opinion is the mean of its neighbours'
 opinions only, which corresponds to \code{ego_included = FALSE}. With
 \code{ego_included = TRUE} the node's own opinion is also included; this
 leads to the same converged opinions but avoids oscillation in some graphs.
-Selecting influential nodes by degree (\code{k_top}, \code{balanced}),
-comparison with null models, and ignoring edge weights are extensions of
-this implementation and are not part of the original paper.
 }
 \examples{
 dipole_moment(Classroom, "gender", k_top = 4)

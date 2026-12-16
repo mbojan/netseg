@@ -98,9 +98,6 @@ calculate_dipole_moment <- function(graph, opinion_array) {
 #' opinions only, which corresponds to \code{ego_included = FALSE}. With
 #' \code{ego_included = TRUE} the node's own opinion is also included; this
 #' leads to the same converged opinions but avoids oscillation in some graphs.
-#' Selecting influential nodes by degree (\code{k_top}, \code{balanced}),
-#' comparison with null models, and ignoring edge weights are extensions of
-#' this implementation and are not part of the original paper.
 #'
 #' @param g An \code{igraph} graph object.
 #' @param vattr Group memberships: either a character scalar naming a vertex
@@ -110,15 +107,17 @@ calculate_dipole_moment <- function(graph, opinion_array) {
 #' @param update_tolerance Numeric. Convergence threshold between 0 and 1.
 #' @param max_iter Integer. Maximum number of update cycles.
 #' @param k_top Integer. Number of highest-degree nodes to select as influential.
-#'   Must be at least the number of groups. Used only when \code{influential_nodes} is \code{NULL}.
-#' @param influential_nodes Vector of integers. Indices of nodes with fixed extreme opinions.
-#'   If supplied, the default \code{k_top} is not used; passing \code{k_top} explicitly as well is an error.
+#'   Must be at least the number of groups. If \code{NULL} (default), 10 nodes
+#'   are selected. Cannot be combined with \code{influential_nodes}.
+#' @param influential_nodes Nodes with fixed extreme opinions: a vertex sequence
+#'   of \code{g} (see \code{igraph::V()}) or a vector of vertex indices.
+#'   If supplied, nodes are not selected by degree, so \code{k_top} must be \code{NULL}.
 #' @param balanced Logical. Ensure equal number of top-degree nodes from both communities.
-#'   Used only with \code{k_top}.
+#'   If \code{NULL} (default), \code{TRUE} is used. Ignored, with a warning, when
+#'   \code{influential_nodes} is supplied.
 #' @param mode Character or \code{NULL}. Used only for directed graphs: "in" makes each node
 #'   average the opinions of nodes pointing to it, "out" of the nodes it points to, and
 #'   "all" or \code{NULL} ignore edge direction. Ignored for undirected graphs.
-#' @param null_models List of \code{igraph} graph objects.
 #'
 #' @return A numeric dipole moment score.
 #' @references Morales, Alfredo Jose, et al. "Measuring political polarization: Twitter shows the two sides of Venezuela." (2015), Chaos 25.
@@ -130,14 +129,11 @@ dipole_moment <- function(g,
                           ego_included = TRUE,
                           update_tolerance = 1e-6,
                           max_iter = 10000,
-                          k_top = 10,
+                          k_top = NULL,
                           influential_nodes = NULL,
-                          balanced = TRUE,
-                          mode = "in",
-                          null_models = NULL) {
+                          balanced = NULL,
+                          mode = "in") {
 
-  k_top_supplied <- !missing(k_top)
-  balanced_supplied <- !missing(balanced)
 
   if (!igraph::is_igraph(g)) {
     stop(sprintf("'g' must be an igraph object, received %s instead.",
@@ -196,12 +192,17 @@ dipole_moment <- function(g,
     # User can only pick one of them. Either you can supply the influential
     # nodes or you can use the vanilla approach and high degree nodes
     # will become the beginning of the spread.
-    if (k_top_supplied && !is.null(k_top)) {
+    if (!is.null(k_top)) {
       stop("'influential_nodes' and 'k_top' are mutually exclusive arguments.")
     }
-    k_top <- NULL
-  } else if (is.null(k_top)) {
-    stop("Supply either 'k_top' or 'influential_nodes'.")
+    if (isTRUE(balanced)) {
+      warning("'balanced' is ignored when 'influential_nodes' is supplied.",
+              call. = FALSE)
+    }
+  } else {
+    # Defaults for selecting influential nodes by degree.
+    if (is.null(k_top)) k_top <- 10
+    if (is.null(balanced)) balanced <- TRUE
   }
 
   if (igraph::is_directed(graph)) {
@@ -215,11 +216,11 @@ dipole_moment <- function(g,
     mode <- "all"
   }
 
-  if (!is.null(influential_nodes) && balanced_supplied && isTRUE(balanced)) {
-    warning("A list of influential nodes supplied with the parameter
-            'balanced' = TRUE.
-            Balance parameter will be ignored.", call. = FALSE)
-  }
+  # Opinions spread in the opposite direction of `mode`: with "in" a node
+  # averages the opinions of the nodes pointing to it, so opinions flow along
+  # out-edges. Influential nodes are therefore picked by the opposite degree.
+  seed_mode <- switch(mode, "in" = "out", "out" = "in", "all")
+
 
   if (!is.null(k_top)) {
     if (k_top < length(uq_membership)) {
@@ -229,27 +230,20 @@ dipole_moment <- function(g,
     }
     influential_nodes <- get_influential_nodes_top_k(graph,
                                                      membership,
-                                                     mode = mode,
+                                                     mode = seed_mode,
                                                      k_top = k_top,
                                                      balanced = balanced)
   } else {
-    if (length(influential_nodes) == 0) {
-      stop("Given influential nodes list does not contain any elements.")
-    }
+    influential_nodes <- validate_influential_nodes(graph, influential_nodes)
   }
 
-  if (!is.null(null_models)) {
-    if (!all(sapply(null_models, inherits, "igraph"))) {
-      stop("Null models can only contain igraph objects.")
-    }
-    # The same membership vector is applied to every null model, so each null
-    # model must have the same number of vertices and directedness as the graph.
-    if (any(sapply(null_models, igraph::vcount) != igraph::vcount(graph))) {
-      stop("All null models must have the same number of vertices as the graph.")
-    }
-    if (any(sapply(null_models, igraph::is_directed) != igraph::is_directed(graph))) {
-      stop("All null models must have the same directedness as the graph.")
-    }
+  if (length(unique(membership[influential_nodes])) < 2) {
+    # Without one influential node in each group one pole stays empty
+    # and the dipole moment is undefined since the metric itself is not
+    # defined.
+    warning("All influential nodes belong to the same group, so one pole is empty; returning NA.",
+            call. = FALSE)
+    return(NA_real_)
   }
 
   opinion_array <- run_label_propagation(graph,
@@ -261,27 +255,5 @@ dipole_moment <- function(g,
                                          mode = mode)
   dipole <- calculate_dipole_moment(graph, opinion_array)
 
-  if (is.null(null_models)) {
-    return(dipole)
-  } else {
-    dipole_null_scores <- sapply(null_models, function(null_graph) {
-      if (!is.null(k_top)) {
-        inf_nodes_null <- get_influential_nodes_top_k(null_graph, membership,
-                                                      mode = mode,
-                                                      k_top = k_top,
-                                                      balanced = balanced)
-      } else {
-        inf_nodes_null <- influential_nodes
-      }
-      opinion_array_null <- run_label_propagation(null_graph, inf_nodes_null,
-                                                  membership,
-                                                  ego_included,
-                                                  max_iter,
-                                                  update_tolerance,
-                                                  mode)
-      return(calculate_dipole_moment(null_graph, opinion_array_null))
-    })
-
-    return(dipole - mean(dipole_null_scores, na.rm = TRUE))
-  }
+  return(dipole)
 }

@@ -57,3 +57,26 @@ get_influential_nodes_top_k <- function(graph,
     return(balanced_inf_nodes)
   }
 }
+
+validate_influential_nodes <- function(graph, influential_nodes) {
+  # Checks user-supplied influential nodes and returns them as integer
+  # vertex indices of `graph`. Accepts a vertex sequence of `graph` (V()) or
+  # a vector of vertex indices.
+  if (inherits(influential_nodes, "igraph.vs")) {
+    if (!identical(igraph::graph_id(influential_nodes), igraph::graph_id(graph))) {
+      stop("'influential_nodes' is a vertex sequence of a different graph.",
+           call. = FALSE)
+    }
+  } else if (!is.numeric(influential_nodes) || anyNA(influential_nodes) ||
+             any(influential_nodes != round(influential_nodes)) ||
+             any(influential_nodes < 1 | influential_nodes > igraph::vcount(graph))) {
+    stop(sprintf("'influential_nodes' must be a vertex sequence of the graph (see igraph::V()) or vertex indices between 1 and %d.",
+                 igraph::vcount(graph)), call. = FALSE)
+  }
+
+  if (length(influential_nodes) == 0) {
+    stop("'influential_nodes' does not contain any vertices.", call. = FALSE)
+  }
+
+  as.integer(influential_nodes)
+}
